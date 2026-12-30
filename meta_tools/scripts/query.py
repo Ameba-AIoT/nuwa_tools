@@ -11,14 +11,15 @@ import subprocess
 import sys
 import uuid
 
+import base.rtk_utils as utils
+
 NUWA_SDK_BRIEF_DESC = 'Realtek Nuwa Zephyr SDK'
-NUWA_SDK_MANIFEST_DIR = 'manifests'
 NUWA_SDK_QUERY_CFG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'query.json')
 NUWA_SDK_APP_FILE = 'main.c'
 
 CMD_QUERY_BOARD = 'west boards -n "rtl.*"'
 CMD_GET_MANIFEST_PATH = 'west manifest --path'
-CMD_GET_MANIFEST_URL = "cat " + os.path.join(NUWA_SDK_MANIFEST_DIR, '.git', 'config') + " | grep url | cut -d\"=\" -f 2"
+CMD_GET_MANIFEST_URL = "cat " + os.path.join('{}', '.git', 'config') + " | grep url | cut -d\"=\" -f 2"
 
 
 def run_shell_cmd_with_output(cmd):
@@ -26,7 +27,9 @@ def run_shell_cmd_with_output(cmd):
 
 
 def do_query_app(sdkroot, cfg):
-    include_path_list = [os.path.normpath(os.path.join(sdkroot, x)) for x in cfg.get("apps", {}).get("include", [])]
+    manifest_dir = utils.get_manifest_dir()
+    include_list = [x.replace('{manifest_dir}', manifest_dir) for x in cfg.get("apps", {}).get("include", [])]
+    include_path_list = [os.path.normpath(os.path.join(sdkroot, x)) for x in include_list]
     exclude_path_list = [os.path.normpath(os.path.join(sdkroot, x)) for x in cfg.get("apps", {}).get("exclude", [])]
 
     class Node():
@@ -124,16 +127,16 @@ def do_query_info(sdkroot, cfg):
     info['revision'] = None
     info['worktree'] = False
 
+    manifest_dir = utils.get_manifest_dir()
     rc = run_shell_cmd_with_output(CMD_GET_MANIFEST_PATH)
     if rc.returncode == 0:
         manifest_path = rc.stdout.strip()
-        manifest_dir = os.path.join(sdkroot, NUWA_SDK_MANIFEST_DIR) + os.path.sep
-        info['manifest'] = manifest_path.replace(manifest_dir, '')
-        info['manifestDir'] = NUWA_SDK_MANIFEST_DIR
+        info['manifest'] = manifest_path.replace(os.path.join(sdkroot, manifest_dir) + os.path.sep, '')
+        info['manifestDir'] = manifest_dir
     else:
         raise RuntimeError('Fail to get manifest path: ' + rc.stderr)
 
-    rc = run_shell_cmd_with_output(CMD_GET_MANIFEST_URL)
+    rc = run_shell_cmd_with_output(CMD_GET_MANIFEST_URL.format(manifest_dir))
     if rc.returncode == 0:
         info['url'] = rc.stdout.strip()
     else:

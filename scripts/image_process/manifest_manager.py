@@ -154,6 +154,7 @@ def merge_kconfig(manifest: dict, kconfig: dict) -> None:
         'kv_v1_lock': 'CONFIG_KV_V1_LOCK' in kconfig,
         'kv_pcr_vault': 'CONFIG_KV_PCR_VAULT' in kconfig,
         'kv_pcr_sha': int(kconfig.get('CONFIG_KV_PCR_SHA', 0)),
+        'kv_dice': 'CONFIG_KV_DICE' in kconfig,
     })
 
 class ManifestImageConfig:
@@ -167,6 +168,7 @@ class ManifestImageConfig:
         # huk_derive turns the derivation on, kv_v0_curve and kv_v1_curve (0 to 9) ask for the V0 and V1 key pairs,
         # kv_pcr_vault enables the PCR vault, it binds V0 as the PCR attestation key, kv_v0_lock and kv_v1_lock lock the slot.
         # kv_pcr_sha (0 to 3: SHA-224, SHA-256, SHA-384, SHA-512) is the SHA of the PCR. The curves are packed only with huk_derive.
+        # kv_dice derives CDI0 from the image hash, and no V1 key pair.
         KV_CURVE_NONE = 0xF
         kv_v0_curve = config.get("kv_v0_curve", KV_CURVE_NONE)
         kv_v1_curve = config.get("kv_v1_curve", KV_CURVE_NONE)
@@ -181,7 +183,7 @@ class ManifestImageConfig:
             if not 0 <= kv_pcr_sha <= 3:
                 raise ValueError(f"Key Vault PCR SHA {kv_pcr_sha} is not in 0 to 3")
             self.huk_epoch |= ((kv_derive << 8) | (int(config.get("kv_pcr_vault", False)) << 9) | (int(config.get("kv_v0_lock", False)) << 10) |
-                               (int(config.get("kv_v1_lock", False)) << 11) | (kv_pcr_sha << 12))
+                               (int(config.get("kv_v1_lock", False)) << 11) | (kv_pcr_sha << 12) | (int(config.get("kv_dice", False)) << 15))
             if kv_derive:
                 self.huk_epoch |= (kv_v0_curve << 16) | (kv_v1_curve << 20)
 

@@ -19,6 +19,7 @@
     "apps": {
         "include": [
             "applications",
+            "{manifest_dir}/samples",
             "zephyr/samples"
         ],
         "exclude": [

@@ -51,6 +51,10 @@ class AmebaManager:
                 'action': self.create_new_project,
                 'help': 'Create a new empty project in the given path. e.g. ameba.py new-project path/to/your/project [-a app_name]'
             },
+            'stack-check': {
+                'action': self.op_stack_check,
+                'help': 'Check the stack call table against a built SoC. e.g. ameba.py stack-check [soc_name] [--update]'
+            },
             'soc': {
                 'action': lambda args: self.op_set_project(args[0]) if len(args) > 0 else self.op_select_interactive(),
                 'help': 'Select an SoC to build. If no SoC name given, enter the interactive selection.'
@@ -426,6 +430,25 @@ class AmebaManager:
         jlink_args += ['--chip', soc_info['project']]
         return run_script(os.path.join(self.script_dir, 'jlink_script'), "jlink.py", jlink_args)
 
+    def op_stack_check(self, args: List) -> bool:
+        if not self._check_ready(): return False
+
+        if args and not args[0].startswith('-'):
+            if not self.op_set_project(args[0]):
+                return False
+            args = args[1:]
+
+        soc_info = self._get_current_soc()
+        if not soc_info: return False
+
+        if args not in ([], ['--update']):
+            print(f"{RED}ERROR: Unknown arguments {args}, only '--update' is accepted.{RESET}", file=sys.stderr)
+            return False
+
+        analyze_dir = os.path.join(self.sdk_root, 'utils/code_analyze')
+        check_args = ['update' if args else 'check', self.soc_workdir, soc_info['dir'], os.path.join(analyze_dir, 'func_table_config.json')]
+        return run_script(os.path.join(analyze_dir, 'stack_analysis/call_table_check'), 'check_build.py', check_args)
+
     def op_clean_soc(self, soc_name=None) -> bool:
         if not self._check_ready(): return False
 
@@ -492,7 +515,7 @@ class AmebaManager:
         suggestions = []
         if cword == 1:
             suggestions = [cmd for cmd in commands if cmd.startswith(current_word)]
-        elif cword == 2 and prev_word in ['soc', 'clean', 'cleansoc']:
+        elif cword == 2 and prev_word in ['soc', 'clean', 'cleansoc', 'stack-check']:
             suggestions = [soc for soc in self.valid_socs if soc.startswith(current_word)]
 
         print(' '.join(suggestions))
@@ -528,7 +551,7 @@ class AmebaManager:
     def check_command_permission(self, cmd: str) -> bool:
         env_type = self.check_env()
 
-        cmd_list = ["build", "menuconfig", "flash", "monitor", "jlink", "soc", "show"]
+        cmd_list = ["build", "menuconfig", "flash", "monitor", "jlink", "soc", "show", "stack-check"]
         if not env_type and cmd in cmd_list:
             print(f"{RED}ERROR: Command '{cmd}' cannot run here.{RESET}", file=sys.stderr)
             print(f"Please run in SDK or project root directory.", file=sys.stderr)

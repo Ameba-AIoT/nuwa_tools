@@ -7,6 +7,7 @@
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -94,6 +95,38 @@ def link_claude_md():
     print("Link CLAUDE.md -> " + source)
     return None
 
+def move_manifest_dir(manifest_dir):
+    """Rename manifest_dir to self.path of west.yml, or keep it with a warning."""
+    try:
+        with open(os.path.join(manifest_dir, 'west.yml'), encoding='utf-8') as f:
+            self_path = re.search(r'^  self:\n    path: ([\w.-]+)$', f.read(), re.MULTILINE)
+    except OSError:
+        return
+    if not self_path or self_path.group(1) == manifest_dir:
+        return
+    new_dir = self_path.group(1)
+    try:
+        # os.rename() would silently replace an empty directory.
+        if os.path.lexists(new_dir):
+            raise FileExistsError(new_dir + " already exists")
+        _run_west(['config', 'manifest.path', new_dir])
+        try:
+            os.rename(manifest_dir, new_dir)
+        except OSError:
+            _run_west(['config', 'manifest.path', manifest_dir])
+            raise
+    except (OSError, subprocess.CalledProcessError) as e:
+        print("Warning: Fail to rename " + manifest_dir + " to " + new_dir + ", keep using "
+              + manifest_dir + ": " + str(e))
+        return
+    print("Rename the manifest directory: " + manifest_dir + " -> " + new_dir)
+
+    # A repository and its worktrees record each other's absolute path.
+    git_dir = os.path.join(new_dir, '.git')
+    if os.path.isfile(git_dir) or os.path.isdir(os.path.join(git_dir, 'worktrees')):
+        if subprocess.run(["git", "worktree", "repair"], cwd=new_dir).returncode != 0:
+            print("Warning: Fail to repair the git worktrees of " + new_dir)
+
 def main(argc, argv):
     parser = argparse.ArgumentParser(description=None)
     parser.add_argument('-p', '--pristine', action='store_true', help='pristine build')
@@ -113,10 +146,12 @@ def main(argc, argv):
 
     print("Update manifest...")
     try:
-        subprocess.run(["git", "pull"], cwd="manifests", check=True, text=True)
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        manifest_dir = utils.get_manifest_dir()
+        subprocess.run(["git", "pull"], cwd=manifest_dir, check=True, text=True)
+    except (subprocess.CalledProcessError, FileNotFoundError, RuntimeError) as e:
         print("Error: Failed to update manifest:", e)
         sys.exit(1)
+    move_manifest_dir(manifest_dir)
     print("Update manifest done")
 
     print("Update workspace...")

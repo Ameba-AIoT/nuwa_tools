@@ -1,3 +1,4 @@
+import configparser
 import hashlib
 import json
 import os
@@ -29,6 +30,17 @@ def get_venv_python_executable(venv_dir):
 
 
 VENV_PYTHON_EXECUTABLE = get_venv_python_executable(NUWA_SDK_VENV_DIR)
+
+
+def get_manifest_dir():
+    """Return manifest.path of .west/config, read directly as west may not be installed yet."""
+    config_file = os.path.join('.west', 'config')
+    config = configparser.ConfigParser(allow_no_value=True, interpolation=None)
+    config.read(config_file, encoding='utf-8')
+    manifest_dir = config.get('manifest', 'path', fallback=None)
+    if not manifest_dir:
+        raise RuntimeError('no manifest.path in ' + config_file)
+    return os.path.normpath(manifest_dir)
 
 
 def _venv_env():

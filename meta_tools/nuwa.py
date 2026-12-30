@@ -10,7 +10,7 @@ import sys
 import json
 
 NUWA_SDK_ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
-NUWA_SDK_MANIFEST_DIR = os.path.join(NUWA_SDK_ROOT_DIR, 'manifests')
+NUWA_SDK_WEST_CFG_FILE = os.path.join(NUWA_SDK_ROOT_DIR, '.west', 'config')
 NUWA_META_TOOL_DIR = os.path.join('tools', 'meta_tools')
 NUWA_CFG_FILE = os.path.join(NUWA_META_TOOL_DIR, 'nuwa.json')
 
@@ -88,7 +88,7 @@ def main(argc, argv):
     help_ext = False
     help_command = None
 
-    if os.path.exists(NUWA_SDK_MANIFEST_DIR):
+    if os.path.exists(NUWA_SDK_WEST_CFG_FILE):
         pass
     else:
         print('Error: Wrong directory to run meta tool, it is only allowed to run under SDK root directory')
